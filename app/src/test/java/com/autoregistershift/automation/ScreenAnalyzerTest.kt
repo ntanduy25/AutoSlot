@@ -188,6 +188,26 @@ class ScreenAnalyzerTest {
     }
 
     @Test
+    fun shiftTakenBySomeoneElseIsDetectedImmediatelyAsFull() {
+        val detector = RegistrationResultDetector()
+        val variants = listOf(
+            "Ca này đã bị người khác đăng ký rồi",
+            "Khung giờ đã có người đăng ký",
+            "Rất tiếc, ca làm việc đã hết chỗ",
+            "Không thể đăng ký ca này do đã đủ người",
+            "Đăng ký không thành công, khung giờ không còn khả dụng"
+        )
+        for (msg in variants) {
+            assertTrue("Expected FULL for: $msg", analyze(node(msg)).full)
+            assertEquals(
+                "Expected FULL detector result for: $msg",
+                RegistrationResult.FULL,
+                detector.detectText(msg, settings)
+            )
+        }
+    }
+
+    @Test
     fun registrationSuccess() {
         assertTrue(analyze(node("Đăng ký thành công")).success)
     }

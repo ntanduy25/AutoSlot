@@ -20,6 +20,7 @@ import com.autoregistershift.data.SettingsRepository
 import com.autoregistershift.util.CoordinateConverter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -30,6 +31,8 @@ class CoordinateCaptureOverlayService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var windowManager: WindowManager
     private var marker: View? = null
+    private var captureJob: Job? = null
+    private var captureGeneration = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -37,6 +40,10 @@ class CoordinateCaptureOverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val generation = ++captureGeneration
+        captureJob?.cancel()
+        marker?.let { runCatching { windowManager.removeView(it) } }
+        marker = null
         if (!Settings.canDrawOverlays(this)) {
             Toast.makeText(this, "Chưa có quyền hiển thị nút nổi", Toast.LENGTH_LONG).show()
             stopSelf()
@@ -46,24 +53,30 @@ class CoordinateCaptureOverlayService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        marker?.let { runCatching { windowManager.removeView(it) } }
-        marker = null
-        scope.launch {
+        captureJob = scope.launch {
             val repository = SettingsRepository(applicationContext)
             val settings = repository.settings.first()
             val point = settings.coordinates.firstOrNull { it.id == pointId } ?: return@launch stopSelf()
-            showMarker(point.name, point.xRatio, point.yRatio) { xRatio, yRatio ->
-                scope.launch {
-                    repository.update { current ->
-                        current.copy(
-                            coordinates = current.coordinates.map {
-                                if (it.id == pointId) it.copy(xRatio = xRatio, yRatio = yRatio) else it
+            if (generation != captureGeneration) return@launch
+            runCatching {
+                showMarker(point.name, point.xRatio, point.yRatio) { xRatio, yRatio ->
+                    if (generation == captureGeneration) {
+                        captureJob = scope.launch {
+                            repository.update { current ->
+                                current.copy(
+                                    coordinates = current.coordinates.map {
+                                        if (it.id == pointId) it.copy(xRatio = xRatio, yRatio = yRatio) else it
+                                    }
+                                )
                             }
-                        )
+                            Toast.makeText(applicationContext, "Đã lưu ${point.name}", Toast.LENGTH_SHORT).show()
+                            stopSelf(startId)
+                        }
                     }
-                    Toast.makeText(applicationContext, "Đã lưu ${point.name}", Toast.LENGTH_SHORT).show()
-                    stopSelf()
                 }
+            }.onFailure {
+                Toast.makeText(applicationContext, "Không thể hiển thị điểm đặt; hãy kiểm tra quyền nút nổi", Toast.LENGTH_LONG).show()
+                stopSelf(startId)
             }
         }
         return START_NOT_STICKY
@@ -115,11 +128,16 @@ class CoordinateCaptureOverlayService : Service() {
                 textSize = 10f
                 isAllCaps = false
                 setOnClickListener {
-                    val centerX = params.x + panel.width / 2f
-                    val centerY = params.y + panel.height / 2f
+                    // Screen coordinates include system insets and the label/actions around the marker.
+                    val location = IntArray(2)
+                    crosshair.getLocationOnScreen(location)
+                    val centerX = location[0] + crosshair.width / 2f
+                    val centerY = location[1] + crosshair.height / 2f
+                    val (currentWidth, currentHeight) = screenSize()
+                    isEnabled = false
                     onSave(
-                        CoordinateConverter.toRatio(centerX, screenWidth),
-                        CoordinateConverter.toRatio(centerY, screenHeight)
+                        CoordinateConverter.toRatio(centerX, currentWidth),
+                        CoordinateConverter.toRatio(centerY, currentHeight)
                     )
                 }
             })
@@ -148,6 +166,17 @@ class CoordinateCaptureOverlayService : Service() {
         addDragBehavior(crosshair, panel)
         windowManager.addView(panel, params)
         marker = panel
+        panel.post {
+            if (marker !== panel) return@post
+            val location = IntArray(2)
+            crosshair.getLocationOnScreen(location)
+            params.x += CoordinateConverter.toReal(xRatio, screenWidth) -
+                (location[0] + crosshair.width / 2)
+            params.y += CoordinateConverter.toReal(yRatio, screenHeight) -
+                (location[1] + crosshair.height / 2)
+            runCatching { windowManager.updateViewLayout(panel, params) }
+                .onFailure { stopSelf() }
+        }
     }
 
     private lateinit var params: WindowManager.LayoutParams
@@ -174,7 +203,8 @@ class CoordinateCaptureOverlayService : Service() {
                         kotlin.math.abs(event.rawY - initialTouchY) > 4f
                     params.x = initialX + (event.rawX - initialTouchX).toInt()
                     params.y = initialY + (event.rawY - initialTouchY).toInt()
-                    windowManager.updateViewLayout(panel, params)
+                    runCatching { windowManager.updateViewLayout(panel, params) }
+                        .onFailure { stopSelf() }
                     true
                 }
                 MotionEvent.ACTION_UP -> {

@@ -37,21 +37,29 @@ class AutomationForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Discovery owns foreground work without persisting booking intent.
+        if (intent?.action == ACTION_SYNC) {
+            if (!AutomationController.isSynchronizing) stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_STOP) {
+            AutomationController.stop()
+            stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_PAUSE && AutomationController.isSynchronizing) {
+            AutomationController.pause()
+            return START_NOT_STICKY
+        }
+        // A late notification action cannot revive an idle sticky booking service.
+        if (!AutomationSessionStore(applicationContext).shouldRun) {
+            stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             ACTION_PAUSE -> AutomationController.pause()
-            ACTION_STOP -> {
-                AutomationController.stop()
-                stopSelf()
-                return START_NOT_STICKY
-            }
-            null -> {
-                val session = AutomationSessionStore(applicationContext)
-                if (!session.shouldRun) {
-                    stopSelf()
-                    return START_NOT_STICKY
-                }
-                AutomationController.restoreIfNeeded(applicationContext)
-            }
+            ACTION_REFRESH -> AutomationController.requestManualRefresh()
+            ACTION_START, null -> AutomationController.restoreIfNeeded(applicationContext)
         }
         return START_STICKY
     }
@@ -81,7 +89,7 @@ class AutomationForegroundService : Service() {
     private fun notification(state: StateSnapshot) =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_app)
-            .setContentTitle("Auto Register Shift")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(
                 "${state.message} • Làm mới ${state.refreshCount} • " +
                     "Thành công ${state.successCount} • Đã đặt ${state.fullCount}"
@@ -118,9 +126,11 @@ class AutomationForegroundService : Service() {
         )
 
     companion object {
+        const val ACTION_SYNC = "com.autoregistershift.SYNC_ZONES"
         const val ACTION_START = "com.autoregistershift.START"
         const val ACTION_PAUSE = "com.autoregistershift.PAUSE"
         const val ACTION_STOP = "com.autoregistershift.STOP"
+        const val ACTION_REFRESH = "com.autoregistershift.REFRESH"
         private const val CHANNEL_ID = "automation_status"
         private const val NOTIFICATION_ID = 1001
     }

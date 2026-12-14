@@ -2,12 +2,21 @@
 
 Ứng dụng Android chạy hoàn toàn cục bộ, dùng `AccessibilityService` để hỗ trợ người dùng đăng ký ca trên thiết bị của chính họ. Ứng dụng không có quyền Internet, không tải ảnh màn hình/dữ liệu lên máy chủ, không cần root và không dùng ADB sau khi cài.
 
-> **Giới hạn an toàn:** ứng dụng dừng khi nhận diện CAPTCHA, OTP hoặc bước xác minh danh tính. Dự án không có mã vượt xác minh, né phát hiện, giả lập hành vi ngẫu nhiên hay đọc/lưu mật khẩu. Hãy kiểm tra điều khoản sử dụng của ứng dụng mục tiêu trước khi bật tự động hóa.
+> **Giới hạn an toàn:** ứng dụng dừng khi nhận diện CAPTCHA, OTP hoặc bước xác minh danh tính. Dự án không có mã vượt xác minh, không đổi dấu vết thiết bị và không đọc/lưu mật khẩu. Biến thiên nhịp/thao tác chỉ có giới hạn, chỉ rút ngắn thời gian người dùng chọn và không bao giờ vượt chu kỳ quét. Hãy kiểm tra điều khoản sử dụng của ứng dụng mục tiêu trước khi bật tự động hóa.
 
+## Chọn ca và khu vực Giờ vàng
+
+Ứng dụng hỗ trợ chọn nhiều ca `07:00–10:00`, `10:00–14:00`, `14:00–17:00`, `17:00–21:00`; đồng bộ khu vực vào SQLite; preset tải 200/500/1000 ms hoặc nhập số 150–5000 ms. Bấm Bắt đầu sẽ tự mở lịch và xử lý các cặp vùng/ca đã chọn.
+
+- [Kiến trúc 4 agent, schema, hướng dẫn Local Test Mode và kết quả kiểm chứng](docs/BOOKING_SYSTEM.md).
+- [Ứng dụng mô phỏng và fixture lỗi mạng/ca đầy](simulator/README.md).
+- APK cài trên điện thoại: `dist/AutoDkCa-1.3.3.apk`; simulator release: `dist/ShiftBookingSimulator-1.0.1-release.apk`. Xem [ghi chú bảo mật và cài đặt](docs/SECURITY_RELEASE.md); không dùng simulator debug để bàn giao cho điện thoại.
+
+Cách thử: cài cả hai APK → bật Trợ năng cho AutoDkCa → bật **Chạy thử trên ứng dụng mô phỏng** → **Đồng bộ khu vực Giờ vàng** → quay lại tool chọn ca và vùng → **Bắt đầu**. Danh sách khu vực thật chỉ được đọc khi đồng bộ trên ứng dụng mục tiêu đã cài/đăng nhập; khu vực trong simulator là fixture.
 ## Công nghệ
 
 - Kotlin, Jetpack Compose, Material 3
-- MVVM/Clean Architecture đơn giản theo các lớp `ui`, `automation`, `service`, `data`, `model`
+- Tổ chức theo các lớp `ui`, `automation`, `service`, `data`, `model`
 - Android Gradle Plugin 8.7.3, Gradle 8.9, Java 17
 - Min SDK 26 (Android 8.0), Compile/Target SDK 35
 - DataStore Preferences
@@ -21,14 +30,16 @@
 - Máy trạng thái hữu hạn, timeout, debounce click, giới hạn click/refresh mỗi phút.
 - Cooldown và lịch sử trạng thái ca để tránh click trùng.
 - Foreground service với notification Pause/Stop.
-- Dashboard chính hiển thị tốc độ 500 ms, trạng thái chạy và ba bộ đếm ngay đầu màn hình.
-- Nút nổi kéo thả được: dạng thu gọn có Stop nhanh; dạng mở rộng có Start/Pause/Stop, 24/7, mở app, nhật ký, trạng thái và bộ đếm.
-- Overlay kéo dấu `⊕` để lưu tọa độ theo tỉ lệ màn hình.
+- Dashboard chính hiển thị chu kỳ quét đang dùng, trạng thái chạy và ba bộ đếm ngay đầu màn hình.
+- Thanh nổi gọn chỉ có 4 icon: Chạy, Tạm dừng, Dừng và Đồng hồ. Chạm đồng hồ để nhập 150–5000 ms hoặc chọn preset 200/500/1000; giữ icon rồi kéo để di chuyển. Không hiển thị chữ hoặc counters trên thanh.
+- Overlay kéo dấu `⠿` để lưu tọa độ theo tỉ lệ màn hình.
 - Nhật ký cục bộ: lọc, sao chép, xóa và xuất TXT.
 - Dừng click khi màn hình tắt/khóa, đổi ứng dụng, sai màn hình hoặc mất Accessibility.
 - Chế độ ngân hàng dừng automation, foreground service, nút nổi và tự tắt Accessibility của ứng dụng.
-- Làm mới cố định mỗi 0,5 giây (vuốt 120 ms, chờ ổn định tối thiểu 100 ms); Accessibility event đánh thức engine ngay khi ca mới xuất hiện.
-- Đường phản ứng nhanh: debounce sự kiện 30 ms, ổn định nội dung ưu tiên 30 ms và click debounce 60 ms.
+- Chu kỳ quét chỉnh được từ 150 đến 5000 ms. Ngân sách một vòng quét gồm vuốt + chờ ổn định + chờ dữ liệu; thời gian vuốt tự rút gọn nếu chu kỳ quá ngắn. Đây là thời gian do ứng dụng lập kế hoạch; lịch xử lý và callback gesture của Android có thể làm thời gian thực tế dài hơn.
+- Chu kỳ mặc định 1000 ms; mỗi lần tải chọn trong khoảng cố định `[max(150, chu kỳ − 200), chu kỳ]`: 1000 → 800–1000 ms, 1200 → 1000–1200 ms. Khoảng này luôn áp dụng, độc lập tùy chọn biến thiên thao tác. Thông báo tải quá thường xuyên không làm tăng thời gian chờ của các lần tải sau.
+- Xử lý lần lượt các ca đang hiển thị trước khi làm mới để không cuốn mất ca; sau khi Back, tool chờ danh sách thật sự sẵn sàng (tối đa 800 ms) rồi mới kết luận còn ca hay không. Khóa nhận diện ca bỏ số chỗ còn lại nên ca không bị coi là mới ở mỗi vòng quét.
+- Accessibility event đánh thức engine ngay khi ca mới xuất hiện; debounce sự kiện 8 ms, ổn định nội dung ưu tiên 30 ms và click debounce 60 ms.
 
 ## Cấu trúc
 
@@ -70,16 +81,41 @@ Trên Windows PowerShell:
 APK đầu ra:
 
 - Debug: `app/build/outputs/apk/debug/app-debug.apk`
-- Release cài thử: `app/build/outputs/apk/release/app-release.apk`
+- Release: `app/build/outputs/apk/release/app-release-unsigned.apk` khi chưa cấu hình ký; khi có cấu hình ký riêng, đầu ra là `app-release.apk`.
 - Bản phân phối đã đổi tên: `dist/AutoRegisterShift-v1.3.0.apk`
+- Bản riêng **AutoDkCa**: `dist/AutoDkCa-1.3.0.apk` (xem mục dưới)
 
-Bản `release` của dự án mẫu đang ký bằng debug keystore để có thể cài kiểm thử và tạo đúng file `app-release.apk`. Trước khi phân phối, hãy tạo keystore riêng trong Android Studio (**Build > Generate Signed Bundle / APK**) và thay `signingConfig` trong `app/build.gradle.kts`. Không commit keystore hoặc mật khẩu.
+### Bản riêng AutoDkCa
+
+Build type `autodkca` tạo một APK độc lập, cài song song với bản chính:
+
+```bash
+./gradlew assembleAutodkca
+cp app/build/outputs/apk/autodkca/app-autodkca.apk dist/AutoDkCa-1.3.0.apk
+```
+
+- Tên hiển thị: **AutoDkCa** (gói `com.autoregistershift.autodkca`), nhãn Trợ năng là **AutoDkCa – Trợ năng**.
+- Ký bằng keystore riêng `keystore/autodkca.jks` (alias `autodkca`) nên chữ ký khác hoàn toàn bản debug/release và không đè lên bản đã cài.
+- `keystore/` và `dist/` nằm trong `.gitignore`. Giữ nguyên `keystore/autodkca.jks` để cập nhật bản AutoDkCa đã cài; không tạo khóa thay thế cho cùng bản phân phối.
+- Cấu hình ký đọc từ `keystore/autodkca.properties` hoặc các biến môi trường `AUTODKCA_STORE_FILE`, `AUTODKCA_STORE_PASSWORD`, `AUTODKCA_KEY_ALIAS`, `AUTODKCA_KEY_PASSWORD`. Biến môi trường được ưu tiên.
+- Thiếu khóa hoặc cấu hình ký AutoDkCa sẽ làm tác vụ đóng gói thất bại; không tự đổi sang chữ ký debug. Các tác vụ unit test và build Debug vẫn dùng được khi không có cấu hình phân phối.
+
+Cấu hình riêng có bốn trường sau (dùng giá trị của khóa đã có):
+
+```properties
+storeFile=keystore/autodkca.jks
+storePassword=<private value>
+keyAlias=<existing alias>
+keyPassword=<private value>
+```
+
+Bản `release` đọc cùng định dạng từ `keystore/release.properties` hoặc `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`. Khi chưa có cấu hình ký đầy đủ, build tạo artifact **chưa ký**, chưa thể cài trực tiếp. Các bản release cài thử trước đây đã ký bằng debug key: để cập nhật chúng phải cấu hình đúng khóa/chữ ký ban đầu; đổi cấu hình ký không làm APK tự tương thích. Không commit keystore hoặc mật khẩu.
 
 ### Cài APK đã tải về
 
 1. Tải file `AutoRegisterShift-v1.3.0.apk` bằng trình duyệt hoặc mở file trong ứng dụng **Tệp của bạn**.
 2. Nếu Android hỏi, mở **Cài đặt > Cài ứng dụng không xác định** và chỉ cho phép trình duyệt/ứng dụng Tệp đang dùng cài APK.
-3. Nhấn **Cài đặt**. Bản 1.3.0 có `versionCode = 6` và cùng chữ ký với bản release kiểm thử trước nên có thể cài đè mà không mất cấu hình.
+3. Nhấn **Cài đặt**. Bản 1.3.3 có `versionCode = 9`; chỉ có thể cài đè giữ cấu hình khi package và chữ ký trùng bản đã cài. Kiểm tra cấu hình ký trước khi phân phối. Với `AutoDkCa-1.3.0.apk`, ứng dụng hiện tên **AutoDkCa**, cần bật Trợ năng cho **AutoDkCa – Trợ năng** và cấu hình lại từ đầu (dữ liệu của bản chính không dùng chung).
 4. Nếu báo **Ứng dụng chưa được cài đặt**, hãy gỡ bản có chữ ký khác (thường là bản do nguồn khác build), rồi cài lại APK này. Việc gỡ ứng dụng sẽ xóa cấu hình cục bộ, nên chỉ làm khi thật sự có lỗi chữ ký.
 
 Android luôn yêu cầu người dùng xác nhận cài APK và có thể yêu cầu bật **Cài ứng dụng không xác định**. Ứng dụng không thể và không được phép tự bỏ qua bước bảo vệ này.
@@ -128,7 +164,7 @@ Tọa độ chỉ là phương án dự phòng sau Accessibility text/content de
 1. Cấp quyền nút nổi và chọn package mục tiêu.
 2. Mở **Điểm click**.
 3. Chọn điểm, nhấn **Đặt**. Ứng dụng mục tiêu sẽ được mở và một overlay xuất hiện.
-4. Kéo dấu `⊕` tới vị trí mong muốn rồi nhấn **Lưu**.
+4. Kéo dấu `⠿` tới vị trí mong muốn rồi nhấn **Lưu**.
 5. Dùng **Thử** khi ứng dụng mục tiêu đang ở foreground. Click thử bị từ chối nếu package hiện tại không đúng.
 6. Dùng **Đặt lại** để quay về giá trị mặc định.
 
@@ -137,12 +173,19 @@ Tọa độ chỉ là phương án dự phòng sau Accessibility text/content de
 ## Chạy thử an toàn
 
 1. Đặt `maxRegistrations = 1`, bật **Dừng sau khi đăng ký thành công** và dùng timing dài hơn khi thử lần đầu.
-2. Mở đúng màn hình danh sách ca của ứng dụng mục tiêu.
-3. Quay lại Auto Register Shift và nhấn **Bắt đầu**, sau đó mở lại ứng dụng mục tiêu.
+2. Đồng bộ khu vực Giờ vàng, quay lại tool và chọn ít nhất một khu vực khả dụng cùng một ca; nên thử bằng simulator trước.
+3. Nhấn **Bắt đầu**; tool tự mở ứng dụng, vào lịch và khu vực đã chọn.
 4. Quan sát notification/nút nổi. Nút **Stop** hủy automation job và ngăn mọi click kế tiếp.
 5. Mở **Nhật ký** để kiểm tra từng chuyển trạng thái.
 
 Khi người dùng đổi ứng dụng, khóa màn hình hoặc gặp giao diện hệ thống, engine chuyển sang chờ và không click. Gesture đã được Android nhận trước đúng thời điểm nhấn Stop không thể bị hệ điều hành thu hồi, nhưng callback chờ và mọi gesture/click tiếp theo đều bị hủy.
+
+## Kết quả đăng ký và cấu hình đang chạy
+
+- Chỉ ghi nhận thành công hoặc hết chỗ khi có bằng chứng nhận diện rõ. Trở về danh sách, nút còn hiện hoặc một hộp thoại bất kỳ không được coi là xác nhận kết quả.
+- Không bấm lại chỉ vì nút đăng ký còn hiện. Retry yêu cầu lỗi mạng rõ ràng, kiểm tra phản hồi mới và áp dụng giới hạn đã đặt.
+- Chu kỳ quét và chế độ 24/7 có thể cập nhật trong lúc chạy. Các lựa chọn đăng ký còn lại áp dụng ở lần Start tiếp theo; dừng rồi bắt đầu lại sau khi thay đổi.
+- Stop/Pause gỡ cờ giữ màn hình sáng của overlay; overlay vẫn có thể dùng để bắt đầu lại. Draft cấu hình và baseline để ghép với thay đổi đồng thời được giữ qua việc tạo lại Activity.
 
 ## Kiểm thử
 
@@ -166,3 +209,15 @@ Chạy:
 - Một số ứng dụng dựng UI bằng canvas/WebView và không cung cấp cây Accessibility hữu ích; khi đó cần cấu hình điểm dự phòng.
 - Text thực tế có thể khác theo phiên bản/ngôn ngữ của ứng dụng mục tiêu; hãy cập nhật danh sách nhận diện.
 - Chính sách Android/nhà sản xuất có thể dừng service khi tối ưu pin quá mạnh. Foreground notification giúp phiên chạy minh bạch nhưng không cố né cơ chế hệ thống.
+
+## Audit và kiểm chứng
+
+Xem [báo cáo audit ngày 15/11/2026](docs/AUDIT_REPORT.md) để đọc luồng nghiệp vụ, lỗi đã sửa, kết quả unit/Android test và giới hạn kiểm chứng trước phát hành.
+
+## Kiểm tra trên điện thoại và thanh nổi
+
+Xem [bản sửa 1.3.2 và kết quả chạy trên realme](docs/DEVICE_OVERLAY_1.3.2.md). Tool đã đồng bộ 10 khu vực từ Grab thật và đăng ký đủ bốn ca trong simulator trên điện thoại. Chạy thật cần chọn khu vực đã đồng bộ trước khi bấm ▶.
+
+## Điều khiển và nhịp tải 1.3.3
+
+Xem [sửa Start/Pause/Stop, giữ lịch hiện tại và cửa sổ tải cố định 200 ms](docs/RUN_CONTROLS_1.3.3.md). Đặt 1000 ms chạy trong 800–1000 ms, đặt 1200 ms chạy trong 1000–1200 ms. Thông báo tải thường xuyên không tự tăng khoảng này.

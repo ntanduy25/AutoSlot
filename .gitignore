@@ -11,3 +11,6 @@ captures/
 *.keystore
 .toolchain/
 dist/
+
+# Private signing configuration and keys
+keystore/

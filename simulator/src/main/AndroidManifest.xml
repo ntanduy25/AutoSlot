@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Intentionally no network, storage, location or account permissions. -->
+    <permission
+        android:name="com.autoregistershift.simulator.permission.READ_METRICS"
+        android:protectionLevel="signature" />
+
+    <application
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@drawable/ic_simulator"
+        android:label="Shift Booking Simulator"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:supportsRtl="true">
+        <activity
+            android:name=".SimulatorActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Fixture metrics are readable only by callers sharing this app's signer. -->
+        <provider
+            android:name=".SimulatorMetricsProvider"
+            android:authorities="com.autoregistershift.simulator.metrics"
+            android:exported="true"
+            android:readPermission="com.autoregistershift.simulator.permission.READ_METRICS"
+            android:grantUriPermissions="false" />
+    </application>
+</manifest>

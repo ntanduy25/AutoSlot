@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Only matching-signature simulator builds expose local test metrics. -->
+    <uses-permission android:name="com.autoregistershift.simulator.permission.READ_METRICS" />
 
     <application
         android:name=".AutoRegisterApplication"

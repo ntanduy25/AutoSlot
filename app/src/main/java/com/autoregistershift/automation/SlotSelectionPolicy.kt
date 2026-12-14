@@ -7,6 +7,10 @@ enum class SlotSelection {
 }
 
 object SlotSelectionPolicy {
+    /** A selected semantic shift must never fall back to a different card's coordinates. */
+    fun coordinateFallbackIds(hasDetectedSlot: Boolean): List<String> =
+        if (hasDetectedSlot) emptyList() else listOf("first_slot", "slot_fallback")
+
     fun choose(
         hasDetectedSlot: Boolean,
         hasTimeRangeSignal: Boolean,

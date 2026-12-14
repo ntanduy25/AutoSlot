@@ -1,0 +1,143 @@
+[
+  {
+    "scenario": "network_once",
+    "elapsed_ms": 19316,
+    "rows": [
+      {
+        "zone": "Thanh Khê",
+        "shift_id": "10:00-14:00",
+        "status": "booked",
+        "attempts": "2",
+        "latency_ms": "124",
+        "booked_at_ms": "1794744835843"
+      }
+    ],
+    "stats": {
+      "run_id": "1794744823794",
+      "scenario": "network_once",
+      "load_delay_ms": "120",
+      "booking_delay_ms": "120",
+      "submissions": "2",
+      "successes": "1",
+      "duplicates": "0",
+      "failures": "1",
+      "network_failures": "1",
+      "full_failures": "0",
+      "pending": "0",
+      "navigation_count": "11",
+      "last_latency_ms": "124",
+      "total_latency_ms": "250",
+      "average_latency_ms": "125",
+      "screen": "DETAIL",
+      "zone": "Thanh Khê",
+      "shift_id": "10:00-14:00"
+    },
+    "selector_accuracy": 1,
+    "last_booking_latency_ms": 1909,
+    "last_poll_duration_ms": 50,
+    "confirmed_bookings": 1,
+    "network_retries": 1
+  },
+  {
+    "scenario": "full",
+    "elapsed_ms": 10954,
+    "rows": [
+      {
+        "zone": "Sơn Trà",
+        "shift_id": "14:00-17:00",
+        "status": "full",
+        "attempts": "1",
+        "latency_ms": "146",
+        "booked_at_ms": null
+      }
+    ],
+    "stats": {
+      "run_id": "1794744836428",
+      "scenario": "full",
+      "load_delay_ms": "120",
+      "booking_delay_ms": "120",
+      "submissions": "1",
+      "successes": "0",
+      "duplicates": "0",
+      "failures": "1",
+      "network_failures": "0",
+      "full_failures": "1",
+      "pending": "0",
+      "navigation_count": "9",
+      "last_latency_ms": "146",
+      "total_latency_ms": "146",
+      "average_latency_ms": "146",
+      "screen": "DETAIL",
+      "zone": "Sơn Trà",
+      "shift_id": "14:00-17:00"
+    },
+    "selector_accuracy": 1,
+    "last_booking_latency_ms": 644,
+    "last_poll_duration_ms": 5,
+    "confirmed_bookings": 0,
+    "network_retries": 0
+  },
+  {
+    "scenario": "normal",
+    "elapsed_ms": 15427,
+    "rows": [
+      {
+        "zone": "Hải Châu",
+        "shift_id": "07:00-10:00",
+        "status": "booked",
+        "attempts": "1",
+        "latency_ms": "146",
+        "booked_at_ms": "1794744856849"
+      },
+      {
+        "zone": "Hải Châu",
+        "shift_id": "17:00-21:00",
+        "status": "booked",
+        "attempts": "1",
+        "latency_ms": "129",
+        "booked_at_ms": "1794744858244"
+      },
+      {
+        "zone": "Sơn Trà",
+        "shift_id": "07:00-10:00",
+        "status": "booked",
+        "attempts": "1",
+        "latency_ms": "154",
+        "booked_at_ms": "1794744862370"
+      },
+      {
+        "zone": "Sơn Trà",
+        "shift_id": "17:00-21:00",
+        "status": "booked",
+        "attempts": "1",
+        "latency_ms": "121",
+        "booked_at_ms": "1794744863580"
+      }
+    ],
+    "stats": {
+      "run_id": "1794744848396",
+      "scenario": "normal",
+      "load_delay_ms": "120",
+      "booking_delay_ms": "120",
+      "submissions": "4",
+      "successes": "4",
+      "duplicates": "0",
+      "failures": "0",
+      "network_failures": "0",
+      "full_failures": "0",
+      "pending": "0",
+      "navigation_count": "23",
+      "last_latency_ms": "121",
+      "total_latency_ms": "550",
+      "average_latency_ms": "137",
+      "screen": "DETAIL",
+      "zone": "Sơn Trà",
+      "shift_id": "17:00-21:00"
+    },
+    "selector_accuracy": 1,
+    "last_booking_latency_ms": 347,
+    "last_poll_duration_ms": 4,
+    "confirmed_bookings": 4,
+    "network_retries": 0
+  }
+]

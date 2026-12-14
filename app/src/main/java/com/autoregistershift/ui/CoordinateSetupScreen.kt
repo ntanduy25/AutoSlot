@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.autoregistershift.automation.AutomationController
 import com.autoregistershift.data.SettingsRepository
 import com.autoregistershift.model.AppSettings
 import com.autoregistershift.model.CoordinatePoint
@@ -83,17 +84,19 @@ fun CoordinateSetupScreen(onBack: () -> Unit) {
                             Toast.makeText(context, "Hãy chọn package mục tiêu trước", Toast.LENGTH_LONG).show()
                             return@CoordinateCard
                         }
+                        val launchIntent = context.packageManager
+                            .getLaunchIntentForPackage(settings.targetPackage)
+                        if (launchIntent == null) {
+                            Toast.makeText(context, "Không mở được ứng dụng mục tiêu", Toast.LENGTH_LONG).show()
+                            return@CoordinateCard
+                        }
+                        // Editing a click point must not race a running automation gesture.
+                        AutomationController.stop()
                         context.startService(
                             Intent(context, CoordinateCaptureOverlayService::class.java)
                                 .putExtra(CoordinateCaptureOverlayService.EXTRA_POINT_ID, point.id)
                         )
-                        val launchIntent = context.packageManager
-                            .getLaunchIntentForPackage(settings.targetPackage)
-                        if (launchIntent != null) {
-                            context.startActivity(launchIntent)
-                        } else {
-                            Toast.makeText(context, "Không mở được ứng dụng mục tiêu", Toast.LENGTH_LONG).show()
-                        }
+                        context.startActivity(launchIntent)
                     },
                     onTest = {
                         val service = AutoRegisterAccessibilityService.instance

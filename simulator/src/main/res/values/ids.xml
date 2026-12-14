@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="simulator_root" type="id" />
+    <item name="screen_title" type="id" />
+    <item name="fixture_notice" type="id" />
+    <item name="back_button" type="id" />
+    <item name="schedule_button" type="id" />
+    <item name="peak_hours_button" type="id" />
+    <item name="zones_scroll" type="id" />
+    <item name="zone_hai_chau" type="id" />
+    <item name="zone_son_tra" type="id" />
+    <item name="zone_thanh_khe" type="id" />
+    <item name="selected_zone" type="id" />
+    <item name="day_tabs_container" type="id" />
+    <item name="slots_scroll" type="id" />
+    <item name="shift_0600_0800" type="id" />
+    <item name="shift_0800_1000" type="id" />
+    <item name="shift_1000_1200" type="id" />
+    <item name="shift_1200_1400" type="id" />
+    <item name="shift_1400_1600" type="id" />
+    <item name="shift_1600_1800" type="id" />
+    <item name="shift_1800_2000" type="id" />
+    <item name="shift_2000_2200" type="id" />
+    <item name="shift_2200_2400" type="id" />
+    <item name="shift_time" type="id" />
+    <item name="registration_button" type="id" />
+    <item name="cancel_shift_button" type="id" />
+    <item name="registration_status" type="id" />
+    <item name="retry_load_button" type="id" />
+    <item name="loading_indicator" type="id" />
+    <item name="loading_text" type="id" />
+    <item name="metrics_text" type="id" />
+    <item name="rate_limit_notice" type="id" />
+</resources>

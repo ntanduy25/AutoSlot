@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "AutoRegisterShift"
 include(":app")
+include(":simulator")

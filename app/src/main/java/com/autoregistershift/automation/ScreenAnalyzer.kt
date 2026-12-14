@@ -1,7 +1,6 @@
 package com.autoregistershift.automation
 
 import com.autoregistershift.model.AppSettings
-import com.autoregistershift.util.TimeRegex
 
 interface UiNodeSnapshot {
     val text: String
@@ -18,28 +17,49 @@ data class ScreenAnalysis(
     val full: Boolean,
     val networkError: Boolean,
     val refreshRateLimited: Boolean,
-    val loading: Boolean
+    val loading: Boolean,
+    val loadError: Boolean = false
 )
 
 class ScreenAnalyzer {
     fun analyze(root: UiNodeSnapshot, settings: AppSettings): ScreenAnalysis {
         val nodes = flatten(root)
-        val allText = nodes.joinToString(" ") { it.text }
+        val visibleTexts = nodes.map { it.text }.filter(String::isNotBlank)
+        val allText = visibleTexts.joinToString(" ")
+        val clickableLabels = nodes.filter { it.clickable }
+            .flatMap { listOf(it.text) + it.children.map(UiNodeSnapshot::text) }
+            .filter(String::isNotBlank)
+            .distinct()
         val slots = nodes.filter { it.clickable }.mapNotNull { node ->
-            val times = TimeRegex.findAll(subtreeText(node)).distinct()
-            if (times.size >= 2) times[0] to times[1] else null
+            SlotRangePolicy.singleRange(subtreeText(node))
         }.distinct()
+        val result = RegistrationTextPolicy.detect(allText, settings)
+        val loading = nodes.any { it.loading } ||
+            RegistrationTextPolicy.containsAny(allText, settings.loadingTexts)
+        val prohibited = RegistrationTextPolicy.containsAny(allText, settings.prohibitedTexts)
+        val loadAssessment = LoadErrorPolicy.assess(
+            visibleTexts = visibleTexts,
+            clickableActionLabels = clickableLabels,
+            configuredErrorMarkers = settings.networkErrorTexts,
+            configuredNoSlotMarkers = settings.noSlotTexts,
+            configuredRateLimitMarkers = settings.refreshRateLimitTexts,
+            hasVisibleSlots = slots.isNotEmpty(),
+            loading = loading,
+            isProhibited = prohibited
+        )
         return ScreenAnalysis(
-            noSlots = settings.noSlotTexts.any { allText.contains(it, ignoreCase = true) },
+            noSlots = RegistrationTextPolicy.containsAny(allText, settings.noSlotTexts),
             slotRanges = slots,
-            hasRegisterButton = settings.registerButtonTexts.any { allText.contains(it, ignoreCase = true) },
-            success = settings.successTexts.any { allText.contains(it, ignoreCase = true) },
-            full = settings.fullTexts.any { allText.contains(it, ignoreCase = true) },
-            networkError = settings.networkErrorTexts.any { allText.contains(it, ignoreCase = true) },
+            hasRegisterButton = nodes.any {
+                RegistrationTextPolicy.isRegisterAction(it.text, settings.registerButtonTexts)
+            },
+            success = result == RegistrationResult.SUCCESS,
+            full = result == RegistrationResult.FULL,
+            networkError = result == RegistrationResult.NETWORK_ERROR,
             refreshRateLimited =
-                settings.refreshRateLimitTexts.any { allText.contains(it, ignoreCase = true) },
-            loading = nodes.any { it.loading } ||
-                settings.loadingTexts.any { allText.contains(it, ignoreCase = true) }
+                RegistrationTextPolicy.containsAny(allText, settings.refreshRateLimitTexts),
+            loading = loading,
+            loadError = loadAssessment.isLoadError
         )
     }
 

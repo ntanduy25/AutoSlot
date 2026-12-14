@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -7,15 +9,59 @@ plugins {
 android {
     namespace = "com.autoregistershift"
     compileSdk = 35
+    testBuildType = providers.gradleProperty("deviceTestBuildType").orElse("debug").get()
 
     defaultConfig {
         applicationId = "com.autoregistershift"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.3.0"
+        versionCode = 34
+        versionName = "1.3.28"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Optional private properties and environment variables keep signing secrets
+    // outside version control. An existing key must be retained for app updates.
+    fun externalSigning(name: String): com.android.build.gradle.internal.dsl.SigningConfig? {
+        val properties = Properties()
+        val propertiesFile = rootProject.file("keystore/$name.properties")
+        if (propertiesFile.isFile) propertiesFile.inputStream().use { properties.load(it) }
+        fun setting(key: String, suffix: String): String? =
+            providers.environmentVariable("${name.uppercase()}_$suffix").orNull
+                ?.takeIf(String::isNotBlank)
+                ?: properties.getProperty(key)?.takeIf(String::isNotBlank)
+        val path = setting("storeFile", "STORE_FILE") ?: return null
+        val password = setting("storePassword", "STORE_PASSWORD") ?: return null
+        val alias = setting("keyAlias", "KEY_ALIAS") ?: return null
+        val keyPasswordValue = setting("keyPassword", "KEY_PASSWORD") ?: return null
+        val keystoreFile = rootProject.file(path)
+        if (!keystoreFile.isFile) return null
+        return signingConfigs.create(name) {
+            storeFile = keystoreFile
+            storePassword = password
+            keyAlias = alias
+            keyPassword = keyPasswordValue
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+    val autodkcaSigning = externalSigning("autodkca")
+    val releaseSigning = externalSigning("release")
+    val validateAutodkcaDistributionSigning = tasks.register("validateAutodkcaDistributionSigning") {
+        doLast {
+            check(autodkcaSigning != null) {
+                "AutoDkCa distribution requires its existing keystore and private signing configuration. " +
+                    "Configure keystore/autodkca.properties or AUTODKCA_* environment variables; " +
+                    "debug signing fallback is disabled."
+            }
+        }
+    }
+    tasks.configureEach {
+        if (name in setOf("packageAutodkca", "signAutodkcaBundle", "bundleAutodkca", "assembleAutodkca")) {
+            dependsOn(validateAutodkcaDistributionSigning)
+        }
     }
 
     buildTypes {
@@ -25,12 +71,17 @@ android {
         }
         release {
             isMinifyEnabled = false
-            // Tạo APK release cài thử được. Hãy thay bằng keystore riêng trước khi phát hành.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without explicit release signing, produce an unsigned artifact.
+            signingConfig = releaseSigning
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        create("autodkca") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".autodkca"
+            signingConfig = autodkcaSigning
         }
     }
 

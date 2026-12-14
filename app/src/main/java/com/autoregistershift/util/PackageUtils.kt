@@ -7,12 +7,13 @@ import com.autoregistershift.service.AutoRegisterAccessibilityService
 
 object PackageUtils {
     fun isAccessibilityEnabled(context: Context): Boolean {
-        val expected = ComponentName(context, AutoRegisterAccessibilityService::class.java).flattenToString()
+        val expected = ComponentName(context, AutoRegisterAccessibilityService::class.java)
         val enabled = Settings.Secure.getString(
             context.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ).orEmpty()
-        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+        return Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1 &&
+            enabled.split(':').any { ComponentName.unflattenFromString(it) == expected }
     }
 
     fun canLaunch(context: Context, packageName: String): Boolean {
